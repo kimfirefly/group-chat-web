@@ -1,0 +1,68 @@
+# 依赖与构建产物
+node_modules/
+dist/
+dist-ssr/
+.vite/
+
+# 日志
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# 密钥与本机私密文件：绝不能进仓库
+*.key
+*.secret
+*.pem
+*.p12
+*.pfx
+*.keystore
+.env
+.env.*
+!.env.example
+*.local
+.*密钥.local
+*.key.local
+
+# 运行时状态（服务端写进群目录的东西）
+.inbox.lock/
+.chat-meta.json
+.chat-settings.json
+.relay-state-*.json
+.relay-stats.jsonl
+.reminders.json
+.kimi桥.pid
+.kimi桥.log
+.kimi桥.json
+.kimi通道.json
+.backup-auto-*
+.backup-members-*.json
+.inbox.lock/
+
+# demo/ 目录里的运行时产物（demo/inbox.md、demo/members.json 等合成数据是要提交的）
+demo/.chat-meta.json
+demo/.chat-settings.json
+demo/.relay-state-*.json
+demo/.relay-stats.jsonl
+demo/.reminders.json
+demo/.backup-auto-*
+demo/导出/
+demo/共享资料区/
+demo/浏览器档案/
+demo/历史存档/
+demo/agent沙盒/
+
+# 编辑器与系统文件
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

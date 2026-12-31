@@ -1,0 +1,389 @@
+{
+  "version": 1,
+  "note": "每个路径的手写说明（入参/出参）。生成器只输出源码里真实存在的路由；源码里没有的条目自动被忽略。",
+  "routes": {
+    "/api/messages": {
+      "summary": "读信箱：全部消息 + 成员名册 + 已读游标",
+      "methods": {
+        "GET": {
+          "params": "无查询参数",
+          "returns": "{ messages: Message[], members: Member[], read: Record<string, number>, editWindowMin: number }\n  Message = { id, time, from, to, body, ts, edited, recalled, mentions, reactions, pin }"
+        }
+      }
+    },
+    "/api/send": {
+      "summary": "以某个成员身份往信箱追加一条消息（写锁内分配编号）",
+      "methods": {
+        "POST": {
+          "params": "JSON body: { text: string, from: string }（from 必须是名册里的非中继成员名）",
+          "returns": "{ ok: true }；失败 400 { ok: false, error }（空消息 / 未知发言人），500（写入失败）"
+        }
+      }
+    },
+    "/api/edit": {
+      "summary": "编辑窗口期内改写自己的消息正文",
+      "methods": {
+        "POST": {
+          "params": "JSON body: { id: number, by: string, text: string }",
+          "returns": "{ ok: true, leftMs: number }（剩余可编辑毫秒）；403 越权或超时窗，404 找不到消息"
+        }
+      }
+    },
+    "/api/recall": {
+      "summary": "窗口期内撤回自己的消息（留痕保编号，正文替换为占位）",
+      "methods": {
+        "POST": {
+          "params": "JSON body: { id: number, by: string }",
+          "returns": "{ ok: true }；403 越权或超窗，400 已撤回过"
+        }
+      }
+    },
+    "/api/markread": {
+      "summary": "打已读游标（人工/网页端浏览位置）",
+      "methods": {
+        "POST": {
+          "params": "JSON body: { reader: string, id: number }",
+          "returns": "{ ok: true, read: Record<string, number> }（全体已读游标）"
+        }
+      }
+    },
+    "/api/react": {
+      "summary": "表情回应：同一人同一表情再点一次 = 取消",
+      "methods": {
+        "POST": {
+          "params": "JSON body: { id: number, emoji: string（≤8 字符）, by: string }",
+          "returns": "{ ok: true, reactions: Record<string, string[]> }"
+        }
+      }
+    },
+    "/api/pin": {
+      "summary": "收藏/取消收藏（同一人再点 = 取消）",
+      "methods": {
+        "POST": {
+          "params": "JSON body: { id: number, by: string }",
+          "returns": "{ ok: true, pin: { at: string, by: string } | null }"
+        }
+      }
+    },
+    "/api/pindigest": {
+      "summary": "把所有收藏的消息拼成一份 markdown 纪要",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok: true, count: number, digest: string }"
+        }
+      }
+    },
+    "/api/notes": {
+      "summary": "列出共享白板目录里的便签（.md/.txt）",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok: true, notes: Array<{ name, bytes, mtime }> }"
+        }
+      }
+    },
+    "/api/note": {
+      "summary": "读取 / 追加一条共享白板便签",
+      "methods": {
+        "GET": {
+          "params": "query: name（.md/.txt，≤40 字符）",
+          "returns": "{ ok: true, name: string, content: string }（正文最多返回 200KB）"
+        },
+        "POST": {
+          "params": "JSON body: { name: string, by: string, append: string }",
+          "returns": "{ ok: true, name, content }；400 文件名或内容不合法，404 未知身份"
+        }
+      }
+    },
+    "/api/search": {
+      "summary": "在活信箱与历史存档里搜消息",
+      "methods": {
+        "GET": {
+          "params": "query: q（关键词）, limit（可选）",
+          "returns": "{ query: string, results: Array<{ source, id, time, from, to, body, preview }> }"
+        }
+      }
+    },
+    "/api/export": {
+      "summary": "把信箱 + 全档 + 资料目录打包成一个 zip",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok: true, dir: string, zip: string | null }（zip 相对路径，用 /files/<name> 下载）"
+        }
+      }
+    },
+    "/api/exports": {
+      "summary": "列出已生成的导出包",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok: true, files: string[] }（文件名，按时间倒序）"
+        }
+      }
+    },
+    "/api/relay/:key": {
+      "summary": "立刻叫某个中继成员回话（不等定时巡群）",
+      "methods": {
+        "POST": {
+          "params": "路径参数 key（名册里的中继成员 key）",
+          "returns": "200 { ok: true, output?: string }；404 未知成员；409 中继失败 { ok: false, error }"
+        }
+      }
+    },
+    "/api/settings": {
+      "summary": "读 / 写群设置（巡群间隔、留档阈值、值班名单、日报时刻等）",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ...settings, onDuty: string[], duty: object, patrolPaused: boolean, aiChain: number, editWindowMin: number }"
+        },
+        "POST": {
+          "params": "JSON body（全部可选，字段越界会被夹紧）: autoPatrol, patrolIntervalSec(15-3600), maxAiChain(2-50), autoArchiveKeep(10-200), autoArchiveAt(30-2000), activeRelays[], dutyPlan{}, dutyApplyHour(0-23), dailyReport, dailyReportHour(0-23), browserCdp",
+          "returns": "{ ok: true, ...settings, onDuty: string[], duty: object }"
+        }
+      }
+    },
+    "/api/archive": {
+      "summary": "立刻执行一次留档（把旧消息搬进历史存档）",
+      "methods": {
+        "POST": {
+          "params": "无",
+          "returns": "{ ok: boolean, output: string }（脚本最后 400 字输出）"
+        }
+      }
+    },
+    "/api/patrol": {
+      "summary": "立刻跑一轮巡群（不等定时器）",
+      "methods": {
+        "POST": {
+          "params": "无",
+          "returns": "{ ok, manual?, paused?, called: string[], busySkipped: string[], none: string[], error? }；失败 409"
+        }
+      }
+    },
+    "/api/kimi-bridge": {
+      "summary": "外部聊天软件群桥：查状态 / 启停 / 改配置",
+      "methods": {
+        "GET": {
+          "params": "无（等价于 action=status）",
+          "returns": "{ ok: true, plugin, action, alive, channel: { chatId, name }, log: string[] }"
+        },
+        "POST": {
+          "params": "JSON body: { action: 'status'|'start'|'stop'|'config', autoImport?, mirrorMaster?, mirrorAi?, wakeOnImport?, intervalSec? }",
+          "returns": "同 GET；action=config 时额外返回 config 对象"
+        }
+      }
+    },
+    "/api/status": {
+      "summary": "系统状态总览（服务、信箱、巡群、值班、留档、提醒、成员、存档、备份）",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok, server: { pid, uptimeSec, port, editWindowMin }, inbox: { count, lastId, bytes }, patrol: { autoPatrol, intervalSec, aiChain, paused, onDuty }, duty, autoArchive: { keep, triggerAt, lastRunAt }, reminders: { count, upcoming[] }, members[], relays{}, archive: { fileCount, latest }, backups: { count, dirs }, now }"
+        }
+      }
+    },
+    "/api/sessions": {
+      "summary": "会话状态：常驻守护进程、持久会话文件、浏览器调试口",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok, daemon: { alive, ... }, pi: Array<{ file, bytes, mtime }>, legacyOneShotSessions: number, browser: { alive, base, version, pages, dedicated }, now }"
+        }
+      }
+    },
+    "/api/report": {
+      "summary": "手动生成当日汇总报告（可选同时播报到信箱）",
+      "methods": {
+        "POST": {
+          "params": "JSON body: { day?: 'YYYY-MM-DD', post?: boolean }",
+          "returns": "{ ok: true, file: string, summary: string, posted: boolean }"
+        }
+      }
+    },
+    "/api/stats": {
+      "summary": "巡群报表（读中继记账文件）",
+      "methods": {
+        "GET": {
+          "params": "query: days（1-30，默认 1）",
+          "returns": "{ ok, days, members: Record<string, { name, runs, replies, skipped, guard, idle, skipRuns, promptChars, replyChars, lastAt }>, totals: { runs, replies, skipped, guard, idle, skipRuns, promptChars, replyChars }, now }"
+        }
+      }
+    },
+    "/api/member-model": {
+      "summary": "成员模型路由：查 / 改某个成员用的模型与 provider",
+      "methods": {
+        "GET": {
+          "params": "query: key（可选，给了只返回该成员）",
+          "returns": "{ ok: true, members: Array<{ key, name, engine, model, provider, extension, tools }> }；404 没有该成员"
+        },
+        "POST": {
+          "params": "JSON body: { key: string, model?: string, provider?: string|null, extension?: string|null }",
+          "returns": "{ ok: true, member: {...}, backup: string }（改前自动备份名册文件）"
+        }
+      }
+    },
+    "/files/:name": {
+      "summary": "下载导出包（zip）",
+      "methods": {
+        "GET": {
+          "params": "路径参数 name（导出文件名）",
+          "returns": "zip 二进制流（application/zip）"
+        }
+      }
+    },
+    "/plugin/help": {
+      "summary": "插件网关自述（列出所有可用插件与用法）",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok: true, plugins: Array<{ name, desc, usage }> }"
+        }
+      }
+    },
+    "/plugin/pubmed": {
+      "summary": "PubMed 文献检索（免费 eutils）",
+      "methods": {
+        "GET": {
+          "params": "query: q（关键词）, n（1-8）",
+          "returns": "{ ok, results } 形态的 JSON"
+        }
+      }
+    },
+    "/plugin/arxiv": {
+      "summary": "arXiv 论文检索",
+      "methods": {
+        "GET": {
+          "params": "query: q（关键词）, n（1-8）",
+          "returns": "{ ok, results } 形态的 JSON"
+        }
+      }
+    },
+    "/plugin/wiki": {
+      "summary": "中文百科词条速查",
+      "methods": {
+        "GET": {
+          "params": "query: 词条",
+          "returns": "{ ok, ... }"
+        }
+      }
+    },
+    "/plugin/fx": {
+      "summary": "主流货币汇率（免费 open.er-api）",
+      "methods": {
+        "GET": {
+          "params": "query: from, to",
+          "returns": "{ ok, ... }"
+        }
+      }
+    },
+    "/plugin/browse": {
+      "summary": "打开网页读正文（本机 Edge，CDP 或 Puppeteer）",
+      "methods": {
+        "GET": {
+          "params": "query: url, max（≤4000）, engine（puppeteer）",
+          "returns": "{ ok, text } 形态的 JSON"
+        }
+      }
+    },
+    "/plugin/screenshot": {
+      "summary": "网页截图存进共享资料区的截图目录",
+      "methods": {
+        "GET": {
+          "params": "query: url, engine（puppeteer）, full（1=整页）",
+          "returns": "{ ok, path } 形态的 JSON"
+        }
+      }
+    },
+    "/plugin/act": {
+      "summary": "Puppeteer 真交互：点击/输入/等待/截图（最多 10 步）",
+      "methods": {
+        "POST": {
+          "params": "JSON body: { url, steps: Array<{ action, selector, ... }> }",
+          "returns": "{ ok, steps } 形态的 JSON"
+        }
+      }
+    },
+    "/plugin/pdf": {
+      "summary": "网页存成 PDF（无头 Edge）",
+      "methods": {
+        "GET": {
+          "params": "query: url, landscape（1=横向）",
+          "returns": "{ ok, path } 形态的 JSON"
+        }
+      }
+    },
+    "/plugin/models": {
+      "summary": "列出上游网关可用模型",
+      "methods": {
+        "GET": {
+          "params": "query: provider（可选过滤）",
+          "returns": "{ ok, models: string[] }"
+        }
+      }
+    },
+    "/plugin/ask": {
+      "summary": "把问题交给上游模型作答",
+      "methods": {
+        "GET": {
+          "params": "query: q",
+          "returns": "{ ok, answer } 形态的 JSON"
+        },
+        "POST": {
+          "params": "JSON body: { q }",
+          "returns": "{ ok, answer } 形态的 JSON"
+        }
+      }
+    },
+    "/plugin/mcp": {
+      "summary": "MCP 网关：列出工具 / 调用工具",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok, tools: [...] }"
+        },
+        "POST": {
+          "params": "JSON body: { method: 'tools/list' | 'tools/call', ... }",
+          "returns": "{ ok, ... }"
+        }
+      }
+    },
+    "/plugin/kb": {
+      "summary": "知识库检索",
+      "methods": {
+        "GET": {
+          "params": "query: q",
+          "returns": "{ ok, hits } 形态的 JSON"
+        }
+      }
+    },
+    "/plugin/kimi": {
+      "summary": "外部聊天软件侧的消息接入桥",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok, ... }"
+        },
+        "POST": {
+          "params": "JSON body: { ... }",
+          "returns": "{ ok, ... }"
+        }
+      }
+    },
+    "/plugin/mcode": {
+      "summary": "本地开发助手桥",
+      "methods": {
+        "GET": {
+          "params": "无",
+          "returns": "{ ok, ... }"
+        },
+        "POST": {
+          "params": "JSON body: { ... }",
+          "returns": "{ ok, ... }"
+        }
+      }
+    }
+  }
+}

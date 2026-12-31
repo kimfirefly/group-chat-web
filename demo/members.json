@@ -1,0 +1,25 @@
+{
+  "members": [
+    {
+      "key": "alice",
+      "name": "Alice",
+      "role": "Team lead",
+      "emoji": "🧭",
+      "color": "#f59e0b"
+    },
+    {
+      "key": "bob",
+      "name": "Bob",
+      "role": "Backend",
+      "emoji": "🛠️",
+      "color": "#38bdf8"
+    },
+    {
+      "key": "carol",
+      "name": "Carol",
+      "role": "Frontend",
+      "emoji": "🎨",
+      "color": "#a78bfa"
+    }
+  ]
+}
