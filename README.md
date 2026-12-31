@@ -210,5 +210,4 @@ $ node scripts/check-sanitization.mjs --root demo
 
 ## License
 
-待定。姊妹仓 [kimfirefly/markdown-inbox-protocol](https://github.com/kimfirefly/markdown-inbox-protocol) 用 MIT；
-本仓发布前需由仓库所有者确认许可证并补上 `LICENSE` 文件。
+MIT。本仓采用 [MIT License](LICENSE)，许可证全文见仓库根目录的 `LICENSE` 文件。
