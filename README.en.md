@@ -236,6 +236,5 @@ $ node scripts/check-sanitization.mjs --root demo
 
 ## License
 
-To be decided. The sibling repo
-[kimfirefly/markdown-inbox-protocol](https://github.com/kimfirefly/markdown-inbox-protocol) uses MIT;
-this repository needs the owner to confirm the license and add a `LICENSE` file before release.
+MIT. This repository is released under the [MIT License](LICENSE); the full text is in the
+`LICENSE` file at the repository root.
