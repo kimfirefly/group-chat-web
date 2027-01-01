@@ -166,13 +166,13 @@ node scripts/check-sanitization.mjs   # sanitization gate; exits non-zero on any
 node scripts/gen-api-doc.mjs --check  # verify docs/api.md matches the source
 ```
 
-Measured (2026-12-31, Node v24.24.0):
+Measured (2027-01-01, Node v24.24.0):
 
 ```
-22 passed, 0 failed, 0 skipped
+24 passed, 0 failed, 0 skipped
 ```
 
-Nothing is skipped: all 22 cases really ran, including the 7 API end-to-end ones
+Nothing is skipped: all 24 cases really ran, including 2 store-level cases covering auto-backup and export inside the group directory, and the 7 API end-to-end ones
 (start the server → four read endpoints → one write endpoint → stop the process → compare the
 mtime of the real group directory).
 
@@ -194,31 +194,24 @@ $ node scripts/check-sanitization.mjs --root demo
 
 ## Known limitations
 
-1. **Auto-backup, export and relay-state reading are broken**: `server/store.js` uses
-   `P.groupDir`, but `config.paths` only carries derived paths (`inbox`, `metaFile`, …) — there is
-   **no `groupDir` field** in it (that lives on `config.groupDir`). Result: the startup auto-backup
-   throws `The "path" argument must be of type string. Received undefined` and silently returns
-   null, the backup list is always empty, exporting the shared-notes directory fails, and
-   `/api/status` can never read relay state. One-line fix: add `groupDir` to `config.paths`, or use
-   `config.groupDir` in store.js.
-2. **Binds 127.0.0.1 only** and has no account system; every client shares one static key, so it
+1. **Binds 127.0.0.1 only** and has no account system; every client shares one static key, so it
    is not meant to be exposed to the public internet.
-3. **No pagination**: `GET /api/messages` returns the whole inbox in one response.
-4. **The message protocol is parsed from markdown headings**: a body line shaped like
+2. **No pagination**: `GET /api/messages` returns the whole inbox in one response.
+3. **The message protocol is parsed from markdown headings**: a body line shaped like
    `## #12 | … | a → b` is read as a new message header. The server escapes markdown headings
    with a `> ` prefix when writing (`sanitizeBody`), but hand-written inboxes need care.
-5. **CRLF is not normalized**: `\r\n` inside a body is kept as is (the sibling repo
+4. **CRLF is not normalized**: `\r\n` inside a body is kept as is (the sibling repo
    `markdown-inbox-protocol` fixed this). There is a dedicated regression test for it.
-6. **Edit / recall have a time window**: 30 minutes by default, tunable via `EDIT_WINDOW_MIN`.
-7. **`/plugin/*` needs a local environment**: page reading, screenshots and PDF export all need a
+5. **Edit / recall have a time window**: 30 minutes by default, tunable via `EDIT_WINDOW_MIN`.
+6. **`/plugin/*` needs a local environment**: page reading, screenshots and PDF export all need a
    local Edge CDP endpoint, so they do not work on a public machine; all 15 routes need a key too.
-8. **No CI and no test framework**: the suite is one zero-dependency script,
+7. **No CI and no test framework**: the suite is one zero-dependency script,
    `node test/run-tests.mjs`.
-9. **The front end has a single page** (`src/pages/Chat.tsx` plus 12 components under
+8. **The front end has a single page** (`src/pages/Chat.tsx` plus 12 components under
    `src/pages/chat/`); there is no multi-view routing.
-10. **The server writes state files into the group directory** (`.chat-meta.json`,
-    `.chat-settings.json`, …); those are excluded in `.gitignore`.
-11. **Production mode opens a browser by itself**: when `dist/` exists and `PORT` is not set, the
+9. **The server writes state files into the group directory** (`.chat-meta.json`,
+   `.chat-settings.json`, …); those are excluded in `.gitignore`.
+10. **Production mode opens a browser by itself**: when `dist/` exists and `PORT` is not set, the
     server runs `cmd /c start` on the default browser. Set `PORT` (or remove `dist/`) to avoid it.
 
 ## Sanitization statement

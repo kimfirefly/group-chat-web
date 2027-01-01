@@ -155,13 +155,13 @@ node scripts/check-sanitization.mjs   # 脱敏自检，有命中则退出码 1
 node scripts/gen-api-doc.mjs --check  # 校验 docs/api.md 与源码一致
 ```
 
-实测（2026-12-31，Node v24.24.0）：
+实测（2027-01-01，Node v24.24.0）：
 
 ```
-22 passed, 0 failed, 0 skipped
+24 passed, 0 failed, 0 skipped
 ```
 
-0 条跳过。22 条用例全部实跑通过，其中 7 条是 API 端到端：起服务 → 打四个只读接口 → 打写接口 → 关进程 → 比对真实群目录 mtime。
+0 条跳过。24 条用例全部实跑通过，其中 7 条是 API 端到端：起服务 → 打四个只读接口 → 打写接口 → 关进程 → 比对真实群目录 mtime；另有 2 条存储层用例锁定自动备份与批量导出都在正确的群目录内读写。
 
 最后一条是编码回归：请求体原先按块解码，TCP 分块会把 UTF-8 多字节字符切断（实测大请求体被切成 19 块），
 中文随机损坏成 `�`。现已改为拼完再一次性解码，用例锁住「中文往返逐字相同、不含 U+FFFD」。
@@ -178,25 +178,19 @@ $ node scripts/check-sanitization.mjs --root demo
 
 ## 已知限制
 
-1. **自动备份 / 导出 / 中继状态读取这三处是坏的**：`server/store.js` 用了 `P.groupDir`，
-   但 `config.paths` 里只有 `inbox`、`metaFile` 这些派生路径，**没有 `groupDir` 字段**
-   （它在 `config.groupDir` 上）。结果：启动时的自动备份直接报
-   `The "path" argument must be of type string. Received undefined` 并静默返回 null；
-   备份列表恒为空；导出共享资料区会失败；`/api/status` 里的中继状态永远读不到。
-   一行修复即可：`config.paths` 补上 `groupDir`，或 store.js 改用 `config.groupDir`。
-2. **只监听 127.0.0.1**，没有账号体系；所有客户端共用同一个静态密钥，不适合暴露到公网。
-3. **没有分页**：`GET /api/messages` 一次返回整箱消息，消息多了会变慢。
-4. **消息协议靠 markdown 标题行解析**：正文里形如 `## #12 | … | a → b` 的行会被当成新消息头；
+1. **只监听 127.0.0.1**，没有账号体系；所有客户端共用同一个静态密钥，不适合暴露到公网。
+2. **没有分页**：`GET /api/messages` 一次返回整箱消息，消息多了会变慢。
+3. **消息协议靠 markdown 标题行解析**：正文里形如 `## #12 | … | a → b` 的行会被当成新消息头；
    服务端写入时会自动给 markdown 标题加 `> ` 前缀（`sanitizeBody`），但手写 inbox 时要自己注意。
-5. **CRLF 不归一**：正文里的 `\r\n` 会原样保留（姊妹仓 `markdown-inbox-protocol` 已修），
+4. **CRLF 不归一**：正文里的 `\r\n` 会原样保留（姊妹仓 `markdown-inbox-protocol` 已修），
    Windows 下手写 inbox 需注意。测试套件里对这一条有专门的回归用例。
-6. **编辑 / 撤回有时间窗**：默认 30 分钟，`EDIT_WINDOW_MIN` 可调。
-7. **`/plugin/*` 依赖本机环境**：网页读取、截图、PDF 都要本机 Edge 的 CDP 调试口，公网机器上用不了；
+5. **编辑 / 撤回有时间窗**：默认 30 分钟，`EDIT_WINDOW_MIN` 可调。
+6. **`/plugin/*` 依赖本机环境**：网页读取、截图、PDF 都要本机 Edge 的 CDP 调试口，公网机器上用不了；
    而且这 15 条路由全部要密钥。
-8. **没有 CI、没有测试框架**：测试只有一个零依赖脚本 `node test/run-tests.mjs`。
-9. **前端只有一个页面**（`src/pages/Chat.tsx` + 12 个 `src/pages/chat/` 子组件），没有多视图路由。
-10. **服务端会往群目录写状态文件**（`.chat-meta.json`、`.chat-settings.json` 等），已在 `.gitignore` 里排除。
-11. **生产模式下会自动弹浏览器**：仓库里有 `dist/` 且没有设 `PORT` 时，服务端会调 `cmd /c start`
+7. **没有 CI、没有测试框架**：测试只有一个零依赖脚本 `node test/run-tests.mjs`。
+8. **前端只有一个页面**（`src/pages/Chat.tsx` + 12 个 `src/pages/chat/` 子组件），没有多视图路由。
+9. **服务端会往群目录写状态文件**（`.chat-meta.json`、`.chat-settings.json` 等），已在 `.gitignore` 里排除。
+10. **生产模式下会自动弹浏览器**：仓库里有 `dist/` 且没有设 `PORT` 时，服务端会调 `cmd /c start`
     打开默认浏览器。不想要这个行为就设 `PORT`（或先删掉 `dist/`）。
 
 ## 脱敏声明
