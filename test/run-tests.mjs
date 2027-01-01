@@ -313,7 +313,7 @@ await testAsync("store: buildExport 能导出活信箱与共享资料区到群�
     const { loadConfig, ensureGroupDir } = await import("../server/config.js");
     const { createStore } = await import("../server/store.js");
     const cfg = loadConfig({ argv: ["--group", dir], env: {}, cwd: dir });
-    ensureGroupStoreFix(cfg);
+    ensureGroupDir(cfg);
     const store = createStore(cfg);
     const out = store.buildExport();
     assert.ok(out && typeof out.dir === "string" && out.dir.startsWith("导出/"), "buildExport 必须返回导出目录相对路径");
