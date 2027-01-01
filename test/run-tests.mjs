@@ -11,6 +11,7 @@
  *   4. API 端到端（起服务 → fetch 四个只读接口 → 写接口 → 关服务）
  *   5. 服务只作用于它被指向的群目录（沙箱隔离）
  *   6. 文档与代码不许漂移（路由表覆盖 + 生成结果一致）
+ *   7. 自动备份与批量导出都在群目录内读写（config.groupDir 路径回归）
  *
  * 退出码：0 全过；1 有失败。
  */
@@ -273,6 +274,56 @@ test("parse: CRLF 行尾的消息文件解析结果与 LF 一致", () => {
   const norm = (m) => m.body.replace(/\r\n/g, "\n");
   assert.deepEqual(b.map(norm), a.map(norm), "CRLF 下正文必须一致（按行尾归一后）");
   assert.equal(b[0].time, a[0].time, "CRLF 下时间字段不能带上 \r");
+});
+
+// ============================================================ 2.5 备份与导出路径回归（config.groupDir）
+
+function copyDemoGroup(dir) {
+  mkdirSync(dir, { recursive: true });
+  for (const f of ["inbox.md", "members.json"]) {
+    copyFileSync(join(DEMO, f), join(dir, f));
+  }
+  return dir;
+}
+
+await testAsync("store: 自动备份写入群目录内且 listAutoBackups 可读（groupDir 回归）", async () => {
+  const dir = copyDemoGroup(tempDir("web-backup-"));
+  try {
+    const { loadConfig, ensureGroupDir } = await import("../server/config.js");
+    const { createStore, parseMsgs } = await import("../server/store.js");
+    const cfg = loadConfig({ argv: ["--group", dir], env: {}, cwd: dir });
+    ensureGroupDir(cfg);
+    const store = createStore(cfg);
+    const name = await store.makeAutoBackup("回归测试");
+    assert.ok(name && name.startsWith(".backup-auto-"), "makeAutoBackup 必须返回备份目录名而不是 null");
+    assert.ok(store.listAutoBackups().includes(name), "listAutoBackups 必须能列出刚生成的备份");
+    const snap = join(dir, name, "inbox.md");
+    assert.ok(existsSync(snap), "备份目录里必须有 inbox.md 快照");
+    assert.equal(parseMsgs(readFileSync(snap, "utf8")).length, 8, "备份快照应包含 8 条示例消息");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await testAsync("store: buildExport 能导出活信箱与共享资料区到群目录内的导出目录（groupDir 回归）", async () => {
+  const dir = copyDemoGroup(tempDir("web-export-"));
+  try {
+    mkdirSync(join(dir, "共享资料区"), { recursive: true });
+    writeFileSync(join(dir, "共享资料区", "note.md"), "shared note body" + String.fromCharCode(10), "utf8");
+    const { loadConfig, ensureGroupDir } = await import("../server/config.js");
+    const { createStore } = await import("../server/store.js");
+    const cfg = loadConfig({ argv: ["--group", dir], env: {}, cwd: dir });
+    ensureGroupDir(cfg);
+    const store = createStore(cfg);
+    const out = store.buildExport();
+    assert.ok(out && typeof out.dir === "string" && out.dir.startsWith("导出/"), "buildExport 必须返回导出目录相对路径");
+    const exportDir = join(dir, ...out.dir.split("/"));
+    assert.ok(existsSync(join(exportDir, "1-信箱-inbox.md")), "导出包必须包含活信箱文件");
+    assert.ok(existsSync(join(exportDir, "3-消息记录.jsonl")), "导出包必须包含结构化 jsonl");
+    assert.ok(existsSync(join(exportDir, "共享资料区", "note.md")), "导出包必须包含共享资料区文件");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // ============================================================ 3. API 端到端
